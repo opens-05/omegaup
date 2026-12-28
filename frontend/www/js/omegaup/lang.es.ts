@@ -1172,6 +1172,8 @@ const translations: { [key: string]: string; } = {
   navbarLogin: "Inicia sesi\u00f3n",
   navbarRegister: "Registrarse",
   navbarScrollToTop: "Ir arriba",
+  navbarStreakTooltipPlural: "Racha actual: %(days) d\u00edas",
+  navbarStreakTooltipSingular: "Racha actual: 1 d\u00eda",
   newPublicTagsNotAllowed: "No est\u00e1 permitido agregar nuevas etiquetas p\u00fablicas",
   noChangesDetected: "No se detectaron cambios",
   noCoders: "No hay coders",
