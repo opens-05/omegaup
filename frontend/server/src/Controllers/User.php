@@ -95,6 +95,9 @@ class User extends \OmegaUp\Controllers\Controller {
 
     const SENDY_SUCCESS = '1';
 
+    public const STREAK_COUNT_ONLY_ACCEPTED = true;
+    public const STREAK_CHUNK_DAYS = 90;
+
     // Languages
     const LANGUAGE_ES = 1;
     const LANGUAGE_EN = 2;
@@ -1567,6 +1570,62 @@ class User extends \OmegaUp\Controllers\Controller {
             'locale' => !is_null($profile['locale']) ? 1 : 0,
         ];
         return (array_sum($fields) / count($fields)) * 100;
+    }
+
+    /**
+     * Computes the current consecutive UTC-day streak for an identity.
+     *
+     * A day counts when the identity has at least one finished normal
+     * submission (accepted only when STREAK_COUNT_ONLY_ACCEPTED is true).
+     * If today has no submission yet, the streak ending yesterday is preserved.
+     */
+    public static function getCurrentStreak(
+        ?\OmegaUp\DAO\VO\Identities $identity
+    ): int {
+        if (is_null($identity) || is_null($identity->identity_id)) {
+            return 0;
+        }
+
+        $utc = new \DateTimeZone('UTC');
+        $today = (new \DateTimeImmutable('@' . \OmegaUp\Time::get()))
+            ->setTimezone($utc)
+            ->setTime(0, 0, 0);
+        $oneDay = new \DateInterval('P1D');
+        $chunkInterval = new \DateInterval('P' . self::STREAK_CHUNK_DAYS . 'D');
+
+        $chunkEnd = $today->add($oneDay);
+        $cursor = $today;
+        $streak = 0;
+        $checkedToday = false;
+
+        while ($chunkEnd->getTimestamp() > 0) {
+            $chunkStart = $chunkEnd->sub($chunkInterval);
+            $dates = \OmegaUp\DAO\Submissions::getDistinctSubmissionDatesInRange(
+                $identity->identity_id,
+                $chunkStart->getTimestamp(),
+                $chunkEnd->getTimestamp(),
+                self::STREAK_COUNT_ONLY_ACCEPTED
+            );
+            $dateSet = array_flip($dates);
+
+            while ($cursor >= $chunkStart) {
+                if (!isset($dateSet[$cursor->format('Y-m-d')])) {
+                    if (!$checkedToday) {
+                        $checkedToday = true;
+                        $cursor = $cursor->sub($oneDay);
+                        continue;
+                    }
+                    return $streak;
+                }
+                $checkedToday = true;
+                $streak++;
+                $cursor = $cursor->sub($oneDay);
+            }
+
+            $chunkEnd = $chunkStart;
+        }
+
+        return $streak;
     }
 
     /**
